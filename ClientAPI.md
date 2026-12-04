@@ -2,8 +2,11 @@
 -------------------
 
 Output Format: **JSON**
+
 Input Format: **JSON**
+
 Prepend all API endpoints with **/v1/**
+
 -------------------
 ## Login information
 
