@@ -8,14 +8,14 @@ DATABASE = os.path.join(app.instance_path, "app.sqlite")
 
 
 def init_db():
-    """Create the tables on first run; an existing database is left untouched."""
+    """Create the tables and demo data on first run; an existing database is left untouched."""
     os.makedirs(app.instance_path, exist_ok=True)
     db = sqlite3.connect(DATABASE)
     try:
         if db.execute("SELECT 1 FROM sqlite_master").fetchone() is None:
-            with app.open_resource("schema.sql", "r") as f:
+            with app.open_resource("schema.sql", "r") as schema, app.open_resource("seed.sql", "r") as seed:
                 # one transaction, so a failing script leaves no half-built database behind
-                db.executescript("BEGIN;\n" + f.read() + "\nCOMMIT;")
+                db.executescript("BEGIN;\n" + schema.read() + "\n" + seed.read() + "\nCOMMIT;")
     finally:
         db.close()
 
