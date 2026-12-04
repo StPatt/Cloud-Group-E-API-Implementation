@@ -59,6 +59,11 @@
 <main>
   <h1>API tester</h1>
   <form id="request">
+    <label>Endpoint<br>
+      <select id="endpoint">
+        <option value="">Custom (type the method and path below)</option>
+      </select>
+    </label>
     <div class="row">
       <label>Method<br>
         <select id="method">
@@ -67,10 +72,10 @@
           <option>PATCH</option>
         </select>
       </label>
-      <label>Path<br><input id="path" value="/v1/login/"></label>
+      <label>Path<br><input id="path"></label>
     </div>
     <label>JSON body (ignored for GET)<br>
-      <textarea id="body" rows="8">{"username": "jdoe", "password": "demo123"}</textarea>
+      <textarea id="body" rows="8"></textarea>
     </label>
     <button>Send</button>
   </form>
@@ -79,6 +84,33 @@
 </main>
 
   <script>
+    // Every endpoint in ClientAPI.md. Replace <student_id> / <scenario_id> in the path before sending.
+    // Body values match the demo data in seed.sql.
+    const endpoints = [
+      { method: "POST", path: "/v1/login/", body: { username: "jdoe", password: "demo123" } },
+      { method: "POST", path: "/v1/students/", body: { fname: "Alex", lname: "Lee", email: "alex.lee@example.com" } },
+      { method: "GET", path: "/v1/students/<student_id>" },
+      { method: "PATCH", path: "/v1/students/<student_id>", body: { fname: "Jane", lname: "Doe", email: "jane.doe@example.com" } },
+      { method: "GET", path: "/v1/students/<student_id>/scenarios/" },
+      { method: "GET", path: "/v1/students/<student_id>/scenarios/<scenario_id>" },
+      { method: "GET", path: "/v1/scenarios/" },
+      { method: "POST", path: "/v1/questions/next/",
+        body: { scenario_id: 2, current_question_id: 202, answer_id: 2011, student_id: 1, attempt_id: 2 } },
+      { method: "POST", path: "/v1/results/<scenario_id>", body: { student_id: 1, attempt_id: 1 } },
+    ];
+
+    const select = document.getElementById("endpoint");
+    endpoints.forEach((e, i) => select.add(new Option(`${e.method} ${e.path}`, i)));
+    select.onchange = () => {
+      const e = endpoints[select.value];
+      if (!e) return; // "Custom" keeps whatever is typed
+      document.getElementById("method").value = e.method;
+      document.getElementById("path").value = e.path;
+      document.getElementById("body").value = e.body ? JSON.stringify(e.body, null, 2) : "";
+    };
+    select.value = 0;
+    select.onchange();
+
     document.getElementById("request").onsubmit = async (event) => {
       event.preventDefault();
       const method = document.getElementById("method").value;
