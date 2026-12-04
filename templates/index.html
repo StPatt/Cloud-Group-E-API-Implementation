@@ -1,131 +1,214 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>API tester</title>
-  <style>
-    /* force light colors so a dark browser theme can't make the page unreadable */
-    :root { color-scheme: light; }
-    body {
-      margin: 0;
-      background: #f4f5f7;
-      color: #1f2328;
-      font: 16px/1.5 system-ui, sans-serif;
-    }
-    main {
-      max-width: 760px;
-      margin: 40px auto;
-      padding: 24px 32px;
-      background: #fff;
-      border: 1px solid #d0d7de;
-      border-radius: 8px;
-    }
-    h1 { margin-top: 0; }
-    label { display: block; margin-bottom: 12px; font-weight: 600; }
-    select, input, textarea, button {
-      font: inherit;
-      color: inherit;
-      background: #fff;
-      border: 1px solid #8c959f;
-      border-radius: 6px;
-      padding: 6px 8px;
-    }
-    .row { display: flex; gap: 12px; }
-    .row label:last-child { flex: 1; }
-    input, textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; }
-    select, input, textarea { margin-top: 4px; }
-    button {
-      background: #0969da;
-      border-color: #0969da;
-      color: #fff;
-      font-weight: 600;
-      padding: 8px 20px;
-      cursor: pointer;
-    }
-    button:hover { background: #0550ae; }
-    :focus-visible { outline: 2px solid #0969da; outline-offset: 2px; }
-    pre {
-      min-height: 3em;
-      padding: 12px;
-      background: #f6f8fa;
-      border: 1px solid #d0d7de;
-      border-radius: 6px;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-  </style>
-</head>
-<body>
-<main>
-  <h1>API tester</h1>
-  <form id="request">
-    <label>Endpoint<br>
-      <select id="endpoint">
-        <option value="">Custom (type the method and path below)</option>
-      </select>
-    </label>
-    <div class="row">
-      <label>Method<br>
-        <select id="method">
-          <option>GET</option>
-          <option selected>POST</option>
-          <option>PATCH</option>
-        </select>
-      </label>
-      <label>Path<br><input id="path"></label>
-    </div>
-    <label>JSON body (ignored for GET)<br>
-      <textarea id="body" rows="8"></textarea>
-    </label>
-    <button>Send</button>
-  </form>
-  <h2>Response</h2>
-  <pre id="response" aria-live="polite"></pre>
-</main>
 
-  <script>
-    // Every endpoint in ClientAPI.md. Replace <student_id> / <scenario_id> in the path before sending.
-    // Body values match the demo data in seed.sql.
-    const endpoints = [
-      { method: "POST", path: "/v1/login/", body: { username: "jdoe", password: "demo123" } },
-      { method: "POST", path: "/v1/students/", body: { fname: "Alex", lname: "Lee", email: "alex.lee@example.com" } },
-      { method: "GET", path: "/v1/students/<student_id>" },
-      { method: "PATCH", path: "/v1/students/<student_id>", body: { fname: "Jane", lname: "Doe", email: "jane.doe@example.com" } },
-      { method: "GET", path: "/v1/students/<student_id>/scenarios/" },
-      { method: "GET", path: "/v1/students/<student_id>/scenarios/<scenario_id>" },
-      { method: "GET", path: "/v1/scenarios/" },
-      { method: "POST", path: "/v1/questions/next/",
-        body: { scenario_id: 2, current_question_id: 202, answer_id: 2011, student_id: 1, attempt_id: 2 } },
-      { method: "POST", path: "/v1/results/<scenario_id>", body: { student_id: 1, attempt_id: 1 } },
-    ];
-
-    const select = document.getElementById("endpoint");
-    endpoints.forEach((e, i) => select.add(new Option(`${e.method} ${e.path}`, i)));
-    select.onchange = () => {
-      const e = endpoints[select.value];
-      if (!e) return; // "Custom" keeps whatever is typed
-      document.getElementById("method").value = e.method;
-      document.getElementById("path").value = e.path;
-      document.getElementById("body").value = e.body ? JSON.stringify(e.body, null, 2) : "";
-    };
-    select.value = 0;
-    select.onchange();
-
-    document.getElementById("request").onsubmit = async (event) => {
-      event.preventDefault();
-      const method = document.getElementById("method").value;
-      const out = document.getElementById("response");
-      try {
-        const res = await fetch(document.getElementById("path").value, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: method === "GET" ? undefined : document.getElementById("body").value,
-        });
-        out.textContent = `HTTP ${res.status}\n${await res.text()}`;
-      } catch (err) {
-        out.textContent = `Request failed: ${err}`;
+  <head>
+    <meta charset="utf-8" />
+    <title>API tester</title>
+    <style>
+      /* force light colors so a dark browser theme can't make the page unreadable */
+      :root {
+        color-scheme: light;
       }
-    };
-  </script>
-</body>
+
+      body {
+        margin: 0;
+        background: #f4f5f7;
+        color: #1f2328;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+
+      main {
+        max-width: 760px;
+        margin: 40px auto;
+        padding: 24px 32px;
+        background: #fff;
+        border: 1px solid #d0d7de;
+        border-radius: 8px;
+      }
+
+      h1 {
+        margin-top: 0;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 12px;
+        font-weight: 600;
+      }
+
+      select,
+      input,
+      textarea,
+      button {
+        font: inherit;
+        color: inherit;
+        background: #fff;
+        border: 1px solid #8c959f;
+        border-radius: 6px;
+        padding: 6px 8px;
+      }
+
+      .row {
+        display: flex;
+        gap: 12px;
+      }
+
+      .row label:last-child {
+        flex: 1;
+      }
+
+      input,
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        font-family: ui-monospace, monospace;
+      }
+
+      select,
+      input,
+      textarea {
+        margin-top: 4px;
+      }
+
+      button {
+        background: #0969da;
+        border-color: #0969da;
+        color: #fff;
+        font-weight: 600;
+        padding: 8px 20px;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #0550ae;
+      }
+
+      :focus-visible {
+        outline: 2px solid #0969da;
+        outline-offset: 2px;
+      }
+
+      pre {
+        min-height: 3em;
+        padding: 12px;
+        background: #f6f8fa;
+        border: 1px solid #d0d7de;
+        border-radius: 6px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+    </style>
+  </head>
+
+  <body>
+    <main>
+      <h1>API tester</h1>
+      <form id="request">
+        <label>Endpoint<br />
+          <select id="endpoint">
+            <option value="">Custom (type the method and path below)</option>
+          </select>
+        </label>
+        <div class="row">
+          <label>Method<br />
+            <select id="method">
+              <option>GET</option>
+              <option selected>POST</option>
+              <option>PATCH</option>
+            </select>
+          </label>
+          <label>Path<br /><input id="path" /></label>
+        </div>
+        <label>JSON body (ignored for GET)<br />
+          <textarea id="body" rows="8"></textarea>
+        </label>
+        <button>Send</button>
+      </form>
+      <h2>Response</h2>
+      <pre id="response" aria-live="polite"></pre>
+    </main>
+
+    <script>
+      // Every endpoint in ClientAPI.md. Replace <student_id> / <scenario_id> in the path before sending.
+      // Body values match the demo data in seed.sql.
+      const endpoints = [
+        {
+          method: "POST",
+          path: "/v1/login/",
+          body: { username: "jdoe", password: "demo123" },
+        },
+        {
+          method: "POST",
+          path: "/v1/students/",
+          body: { fname: "Alex", lname: "Lee", email: "alex.lee@example.com" },
+        },
+        { method: "GET", path: "/v1/students/<student_id>" },
+        {
+          method: "PATCH",
+          path: "/v1/students/<student_id>",
+          body: { fname: "Jane", lname: "Doe", email: "jane.doe@example.com" },
+        },
+        { method: "GET", path: "/v1/students/<student_id>/scenarios/" },
+        {
+          method: "GET",
+          path: "/v1/students/<student_id>/scenarios/<scenario_id>",
+        },
+        { method: "GET", path: "/v1/scenarios/" },
+        {
+          method: "POST",
+          path: "/v1/questions/next/",
+          body: {
+            scenario_id: 2,
+            current_question_id: 202,
+            answer_id: 2011,
+            student_id: 1,
+            attempt_id: 2,
+          },
+        },
+        {
+          method: "POST",
+          path: "/v1/results/<scenario_id>",
+          body: { student_id: 1, attempt_id: 1 },
+        },
+      ];
+
+      const select = document.getElementById("endpoint");
+      endpoints.forEach((e, i) =>
+        select.add(new Option(`${e.method} ${e.path}`, i)),
+      );
+      select.onchange = () => {
+        const e = endpoints[select.value];
+        if (!e) return; // "Custom" keeps whatever is typed
+        document.getElementById("method").value = e.method;
+        document.getElementById("path").value = e.path;
+        document.getElementById("body").value = e.body
+          ? JSON.stringify(e.body, null, 2)
+          : "";
+      };
+      select.value = 0;
+      select.onchange();
+
+      document.getElementById("request").onsubmit = async (event) => {
+        event.preventDefault();
+        const method = document.getElementById("method").value;
+        const out = document.getElementById("response");
+        try {
+          const res = await fetch(document.getElementById("path").value, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body:
+              method === "GET"
+                ? undefined
+                : document.getElementById("body").value,
+          });
+          out.textContent = `HTTP ${res.status}\n${await res.text()}`;
+        } catch (err) {
+          out.textContent = `Request failed: ${err}`;
+        }
+      };
+    </script>
+  </body>
+
 </html>
