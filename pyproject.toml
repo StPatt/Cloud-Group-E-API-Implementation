@@ -1,0 +1,9 @@
+[project]
+name = "cloud-group-e-api-implementation"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = [
+    "flask>=3.1.3",
+]
