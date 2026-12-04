@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>API tester</title>
+</head>
+<body>
+  <h1>API tester</h1>
+  <form id="request">
+    <p>
+      <label>Method
+        <select id="method">
+          <option>GET</option>
+          <option selected>POST</option>
+          <option>PATCH</option>
+        </select>
+      </label>
+      <label>Path <input id="path" value="/v1/login/" size="40"></label>
+    </p>
+    <p>
+      <label>JSON body (ignored for GET)<br>
+        <textarea id="body" rows="8" cols="60">{"username": "jdoe", "password": "demo123"}</textarea>
+      </label>
+    </p>
+    <button>Send</button>
+  </form>
+  <h2>Response</h2>
+  <pre id="response" aria-live="polite"></pre>
+
+  <script>
+    document.getElementById("request").onsubmit = async (event) => {
+      event.preventDefault();
+      const method = document.getElementById("method").value;
+      const out = document.getElementById("response");
+      try {
+        const res = await fetch(document.getElementById("path").value, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: method === "GET" ? undefined : document.getElementById("body").value,
+        });
+        out.textContent = `HTTP ${res.status}\n${await res.text()}`;
+      } catch (err) {
+        out.textContent = `Request failed: ${err}`;
+      }
+    };
+  </script>
+</body>
+</html>

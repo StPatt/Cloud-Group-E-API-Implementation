@@ -1,7 +1,8 @@
 import os
 import sqlite3
 
-from flask import Flask, g
+from flask import Flask, g, render_template, request
+from werkzeug.security import check_password_hash
 
 app = Flask(__name__)
 DATABASE = os.path.join(app.instance_path, "app.sqlite")
@@ -39,10 +40,27 @@ def close_db(_exc):
 init_db()
 
 
-# Basic route
 @app.route("/")
 def index():
-    return "Hello, Flask!"
+    """Bare-bones page for sending requests to the API by hand."""
+    return render_template("index.html")
+
+
+@app.post("/v1/login/")
+def login():
+    body = request.get_json(silent=True)
+    body = body if isinstance(body, dict) else {}
+    username, password = body.get("username"), body.get("password")
+    if not isinstance(username, str) or not isinstance(password, str):
+        return {"status": 400, "error_message": "username and password are required", "student_id": None}, 400
+
+    row = get_db().execute(
+        "SELECT id, password_hash FROM students WHERE username = ?", (username,)
+    ).fetchone()
+    if row is None or not check_password_hash(row["password_hash"], password):
+        return {"status": 401, "error_message": "invalid username or password", "student_id": None}, 401
+
+    return {"status": 200, "error_message": "", "student_id": row["id"]}
 
 
 if __name__ == "__main__":
