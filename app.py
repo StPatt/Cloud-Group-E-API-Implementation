@@ -1,6 +1,13 @@
-def main():
-    print("Hello from cloud-group-e-api-implementation!")
+from flask import Flask
+
+app = Flask(__name__)
+
+
+# Basic route
+@app.route("/")
+def index():
+    return "Hello, Flask!"
 
 
 if __name__ == "__main__":
-    main()
+    app.run(debug=True)
