@@ -1,6 +1,9 @@
 import os
 import sqlite3
 import re
+import base64
+from io import BytesIO
+from PIL import Image, ImageDraw, ImageFont
 
 from flask import Flask, g, render_template, request
 from werkzeug.security import check_password_hash
@@ -350,6 +353,60 @@ def next_question():
                 "question_text": question["text"],
                 "array": [dict(answer) for answer in answers],
             }, 200
+
+@app.post("/v1/results/<int:scenario_id>", strict_slashes=False)
+def get_results(scenario_id):
+    body= request.get_json(silent=True)
+    if not isinstance(body,dict):
+        body= {}
+
+    student_id= body.get("student_id")
+    attempt_id= body.get("attempt_id")
+    if any(
+        type(value) is not int or not 1 <= value <= 2**63-1
+        for value in (scenario_id, student_id, attempt_id)
+    ):
+        return{
+            "status": 400,
+            "error_message": "scenario_id, student_id, and attempt_id must be positive integer IDs",
+        }, 400
+    result= get_db().execute(
+        """
+        SELECT attempts.finished_at, COALESCE(SUM(answers.points), 0.0) AS score
+        FROM attempts
+        LEFT JOIN responses ON responses.attempt_id= attempts.id
+        LEFT JOIN answers ON answers.id= responses.answer_id
+        WHERE attempts.id = ? AND attempts.student_id = ?
+            AND attempts.scenario_id = ?
+        GROUP BY attempts.id, attempts.finished_at
+        """,
+        (attempt_id, student_id, scenario_id),
+    ).fetchone()
+
+    if result is None:
+        return {"status": 404, "error_message": "attempt not found"}, 404
+    if result["finished_at"] is None:
+        return {"status": 409, "error_message": "attempt is not finished"}, 409
+
+    image= Image.new("RGB", (480,200), "#f1f5f9")
+    draw= ImageDraw.Draw(image)
+    draw.text(
+        (24,20), "Scenario results", fill="#0f172a",
+        font=ImageFont.load_default(size=26),
+    )
+    draw.text(
+        (24,140), f"Scenario {scenario_id} | Attempt {attempt_id}",
+        fill="#334155", font=ImageFont.load_default(size=18),
+    )
+
+    buffer= BytesIO()
+    image.save(buffer, format="PNG")
+    graphic= base64.b64encode(buffer.getvalue()).decode("ascii")
+
+    return {"status": 200, "error_message": "", "graphic": graphic}, 200
+
+
+
 
 ## .\.venv\Scripts\python.exe -m flask --app app run --port 5001
 
