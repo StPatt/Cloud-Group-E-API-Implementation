@@ -8,7 +8,7 @@
 
 ## Patrick Swaney
  - Made github repo
- - Created Docker compose script
+ - Created Docker compose script, Dockerfile and .dockerignore
 
 ## Christine Gyimah
  - implemented XXX
