@@ -105,7 +105,7 @@ def create_student():
             "error_message": "a student with that email already exist",
             "student_id": None,
         }, 409
-    
+
     return {
         "status": 201,
         "error_message": "",
@@ -230,7 +230,7 @@ def next_question():
         for field in fields
     ):
         return {"status": 400, "error_message": "five nonnegative integer IDs are required"}, 400
-        
+
     scenario_id= body["scenario_id"]
     student_id= body["student_id"]
     attempt_id= body["attempt_id"]
