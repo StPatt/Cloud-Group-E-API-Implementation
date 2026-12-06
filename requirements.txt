@@ -18,3 +18,4 @@ markupsafe==3.0.4
 werkzeug==3.1.9
     # via flask
 Pillow
+PyJWT

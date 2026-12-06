@@ -4,9 +4,17 @@ import re
 import sqlite3
 from io import BytesIO
 
+import click
+import jwt
+
+from io import BytesIO
+from PIL import Image, ImageDraw, ImageFont
+from werkzeug.security import check_password_hash, generate_password_hash
+from datetime import datetime, timedelta, timezone
 from flask import Flask, g, render_template, request
 from PIL import Image, ImageDraw, ImageFont
 from werkzeug.security import check_password_hash
+from functools import wraps
 
 app = Flask(__name__)
 DATABASE = os.path.join(app.instance_path, "app.sqlite")
@@ -26,6 +34,10 @@ def init_db():
                 db.executescript(
                     "BEGIN;\n" + schema.read() + "\n" + seed.read() + "\nCOMMIT;"
                 )
+                db.executescript("BEGIN;\n" + schema.read() + "\n" + seed.read() + "\nCOMMIT;")
+
+        with app.open_resource("faculty_schema.sql", "r") as faculty_schema:
+            db.executescript(faculty_schema.read())
     finally:
         db.close()
 
@@ -373,46 +385,46 @@ def next_question():
                 )
                 next_id = answer["next_question_id"]
 
-                if next_id is None:
-                    db.execute(
-                        """
-                        UPDATE attempts SET finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-                        WHERE id = ?
-                        """,
-                        (attempt_id,),
-                    )
             if next_id is None:
-                return {
-                    "status": 200,
-                    "error_message": "",
-                    "finished": True,
-                    "question_id": None,
-                    "question_text": "",
-                    "array": [],
-                }, 200
-
-            question = db.execute(
-                "SELECT text FROM questions WHERE scenario_id = ? AND id = ?",
-                (scenario_id, next_id),
-            ).fetchone()
-            answers = db.execute(
-                """
-                SELECT id AS answer_id, text AS answer_text
-                FROM answers
-                WHERE scenario_id = ? AND question_id = ?
-                ORDER BY id
-                """,
-                (scenario_id, next_id),
-            ).fetchall()
-
+                db.execute(
+                    """
+                    UPDATE attempts SET finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                    WHERE id = ?
+                    """,
+                    (attempt_id,),
+                )
+        if next_id is None:
             return {
                 "status": 200,
                 "error_message": "",
-                "finished": False,
-                "question_id": next_id,
-                "question_text": question["text"],
-                "array": [dict(answer) for answer in answers],
+                "finished": True,
+                "question_id": None,
+                "question_text": "",
+                "array": [],
             }, 200
+
+        question = db.execute(
+            "SELECT text FROM questions WHERE scenario_id = ? AND id = ?",
+            (scenario_id, next_id),
+        ).fetchone()
+        answers = db.execute(
+            """
+            SELECT id AS answer_id, text AS answer_text
+            FROM answers
+            WHERE scenario_id = ? AND question_id = ?
+            ORDER BY id
+            """,
+            (scenario_id, next_id),
+        ).fetchall()
+
+        return {
+            "status": 200,
+            "error_message": "",
+            "finished": False,
+            "question_id": next_id,
+            "question_text": question["text"],
+            "array": [dict(answer) for answer in answers],
+        }, 200
 
 
 @app.post("/v1/results/<int:scenario_id>", strict_slashes=False)
@@ -434,7 +446,7 @@ def get_results(scenario_id):
     result = (
         get_db()
         .execute(
-            """
+        """
         SELECT attempts.finished_at, COALESCE(SUM(answers.points), 0.0) AS score
         FROM attempts
         LEFT JOIN responses ON responses.attempt_id= attempts.id
@@ -473,6 +485,114 @@ def get_results(scenario_id):
     graphic = base64.b64encode(buffer.getvalue()).decode("ascii")
 
     return {"status": 200, "error_message": "", "graphic": graphic}, 200
+
+
+#Faculty
+
+@app.cli.command("create-faculty")
+@click.argument("email")
+def create_faculty(email):
+    email= email.strip()
+    password= click.prompt("Password", hide_input=True, confirmation_prompt=True)
+    if not password.strip():
+        raise click.ClickException("Password cannot be blank.")
+
+    with get_db() as db:
+        result= db.execute(
+            """
+            INSERT INTO faculty_accounts (email, password_hash, role)
+            VALUES (?, ?, 'instructor')
+            ON CONFLICT(email) DO NOTHING
+            """,
+            (email, generate_password_hash(password)),
+        )
+
+    if result.rowcount==0:
+        raise click.ClickException("A faculty account with that email already exists.")
+    click.echo(f"Instructor account created for {email}.")
+
+@app.post("/api/v1/auth/login")
+def faculty_login():
+    body= request.get_json(silent=True)
+    if not isinstance(body, dict):
+        body={}
+
+    email= body.get("email")
+    password= body.get("password")
+    if not isinstance(email, str) or not email.strip() or not isinstance(password, str) or not password:
+        return {"error": "Email and password are required."}, 400
+
+    secret= os.environ.get("FACULTY_JWT_SECRET")
+    if not secret:
+        return {"error": "Faculty sign-in is unavailable."}, 503
+    account= get_db().execute(
+        "SELECT id, password_hash, role FROM faculty_accounts WHERE email = ?",
+        (email.strip(),),
+    ).fetchone()
+
+    if account is None or not check_password_hash(account["password_hash"], password):
+        return {"error": "Invalid email or password"}, 401
+    now= datetime.now(timezone.utc)
+    token= jwt.encode(
+        {
+            "sub": str(account["id"]),
+            "role": account["role"],
+            "iss": "faculty-cms",
+            "iat": now,
+            "exp": now + timedelta(hours=1),
+        },
+        secret,
+        algorithm="HS256",
+    )
+    return {"success": True, "accessToken": token}, 200
+
+def faculty_required(view):
+    @wraps(view)
+    def protected_view(*args, **kwargs):
+        scheme, _, token= request.headers.get("Authorization","").partition(" ")
+        if scheme.lower() != "bearer" or not token.strip():
+            return {"error": "A bearer token is required."}, 401
+
+        secret= os.environ.get("FACULTY_JWT_SECRET")
+        if not secret:
+            return {"error": "Faculty authentication is unavailable."}, 503
+        try:
+            claims= jwt.decode(
+                token.strip(),
+                secret,
+                algorithms=["HS256"],
+                issuer="faculty-cms",
+                options={"require": ["exp", "iss", "sub", "role"]},
+            )
+        except jwt.InvalidTokenError:
+            return {"error": "Invalid or expired token."}, 401
+
+        if claims["role"] not in ("instructor", "admin"):
+            return {"error": "Faculty access is required. "}, 403
+        return view(*args, **kwargs)
+    return protected_view
+
+@app.get("/api/v1/scenarios")
+@faculty_required
+def list_faculty_scenarios():
+    scenarios= get_db().execute(
+        """
+        SELECT scenarios.id, scenarios.name,
+            (
+                SELECT MIN(questions.id)
+                FROM questions
+                WHERE questions.scenario_id= scenarios.id
+                    AND questions.is_start=1
+            ) AS first_prompt_id
+        FROM scenarios
+        ORDER BY scenarios.id
+        """
+    ).fetchall()
+
+    return [dict(scenario) for scenario in scenarios], 200
+
+
+## .\.venv\Scripts\python.exe -m flask --app app run --port 5001
 
 
 if __name__ == "__main__":

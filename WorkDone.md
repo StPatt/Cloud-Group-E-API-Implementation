@@ -11,7 +11,9 @@
  - Created Docker compose script, Dockerfile and .dockerignore
 
 ## Christine Gyimah
- - implemented XXX
+ - Implemented and tested the student API endpoints for creating students, viewing assigned scenarios, submitting answers, and retrieving attempt results.
+ - Added faculty account setup, JWT sign-in, and a protected endpoint for listing scenarios.
+ - Fixed a bug where resubmitting a saved answer could return HTTP 500. A retry now returns the expected response without creating a duplicate answer or attempt.
 
 ## Dylan Perry
  - no response so far
