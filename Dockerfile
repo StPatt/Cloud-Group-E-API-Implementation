@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-EXPOSE 5000
+# Azure Container Apps ingress targets port 80 by default
+EXPOSE 80
 
-CMD ["flask", "--app", "app", "run", "--host=0.0.0.0", "--port=5000"]
+CMD ["flask", "--app", "app", "run", "--host=0.0.0.0", "--port=80"]
