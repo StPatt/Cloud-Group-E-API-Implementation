@@ -63,5 +63,94 @@ def login():
     return {"status": 200, "error_message": "", "student_id": row["id"]}
 
 
+@app.get("/v1/students/<int:student_id>")
+def get_student(student_id):
+    db = get_db()
+
+    row = db.execute(
+        "SELECT fname, lname, email FROM students WHERE id = ?",
+        (student_id,)
+    ).fetchone()
+
+    if row is None:
+        return {
+            "status": 404,
+            "error_message": "Student not found",
+            "fname": None,
+            "lname": None,
+            "email": None
+        }, 404
+
+    return {
+        "status": 200,
+        "error_message": "",
+        "fname": row["fname"],
+        "lname": row["lname"],
+        "email": row["email"]
+    }, 200
+
+
+@app.patch("/v1/students/<int:student_id>")
+def update_student(student_id):
+    body = request.get_json(silent=True)
+
+    if not isinstance(body, dict) or not body:
+        return {
+            "status": 400,
+            "error_message": "Invalid or empty JSON request"
+        }, 400
+
+    allowed_fields = ("fname", "lname", "email")
+
+    for field, value in body.items():
+        if field not in allowed_fields:
+            return {
+                "status": 400,
+                "error_message": f"Invalid field: {field}"
+            }, 400
+
+        if not isinstance(value, str) or not value.strip():
+            return {
+                "status": 400,
+                "error_message": f"Invalid value for {field}"
+            }, 400
+
+    db = get_db()
+
+    # Build the update using only the supplied fields
+    updates = ", ".join(f"{field} = ?" for field in body)
+    values = [value.strip() for value in body.values()]
+    values.append(student_id)
+
+    try:
+        cursor = db.execute(
+            f"UPDATE students SET {updates} WHERE id = ?",
+            values
+        )
+
+        if cursor.rowcount == 0:
+            db.rollback()
+
+            return {
+                "status": 404,
+                "error_message": "Student not found"
+            }, 404
+
+        db.commit()
+
+        return {
+            "status": 200,
+            "error_message": ""
+        }, 200
+
+    except sqlite3.IntegrityError:
+        db.rollback()
+
+        return {
+            "status": 409,
+            "error_message": "A student with this email already exists"
+        }, 409
+
+
 if __name__ == "__main__":
     app.run(debug=True)
