@@ -9,6 +9,7 @@
 ## Patrick Swaney
  - Made github repo
  - Created Docker compose script, Dockerfile and .dockerignore
+ - Implemented **/v1/students/\<int:student_id\>** GET and PATCH methods
 
 ## Christine Gyimah
  - implemented XXX
