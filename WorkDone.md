@@ -1,10 +1,12 @@
 # Work Done
 
 ## Glenn Freeman
+ - project mangement
  - setup and initialized python project
  - setup db and seeded with data
  - made bare bones api testing index page
  - implemented **/v1/login/**
+ - tested all the endpoints for basic functionality
 
 ## Patrick Swaney
  - Made github repo
