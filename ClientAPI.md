@@ -10,7 +10,7 @@ Prepend all API endpoints with **/v1/**
 -------------------
 ## Login information
 
-/login/
+`/login/`
 
 Method: Post
 
@@ -34,7 +34,7 @@ Output:
 ## Student information
 
 
-/students/<id_variable>
+`/students/<id_variable>`
 
 Method: GET
 
@@ -65,7 +65,7 @@ Output:
       error_message: "_____",
     }
 ```
-/students/
+`/students/`
 
 Method: POST
 
@@ -85,7 +85,7 @@ Output:
       student_id: (int),
     }
 ```
-/students/<id>/scenarios/
+`/students/<id>/scenarios/`
 
 Method: GET
 
@@ -99,7 +99,7 @@ Output:
              ]
   }
 ```
-/students/<id>/scenarios/<scenario_id>
+`/students/<id>/scenarios/<scenario_id>`
 
 Method: GET
 
@@ -121,7 +121,7 @@ Output:
 -------------------
 ## Scenario information
 
-/scenarios/
+`/scenarios/`
 
 Method: GET
 
@@ -137,9 +137,9 @@ Output:
   }
 ```
 -------------------
-##Questions information
+## Questions information
 
-/questions/next/
+`/questions/next/`
 
 Method: POST
 
@@ -171,7 +171,7 @@ Output:
 -------------------
 ## Results information
 
-/results/<scenario_id>
+`/results/<scenario_id>`
 
 Method: POST
 
